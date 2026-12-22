@@ -1,0 +1,56 @@
+{
+  "name": "voz",
+  "productName": "Voz",
+  "version": "1.1.1",
+  "description": "Hold a key, speak, release. Clean text pastes at your cursor.",
+  "main": "main.js",
+  "author": "Voz",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test tone.test.cjs",
+    "dist": "electron-builder --win nsis --x64",
+    "dist:msi": "electron-builder --win msi --x64"
+  },
+  "build": {
+    "appId": "app.voz.dictation",
+    "productName": "Voz",
+    "files": [
+      "main.js",
+      "preload.js",
+      "index.html",
+      "tone.js",
+      "tray.png",
+      "build/icon.png",
+      "package.json"
+    ],
+    "directories": {
+      "buildResources": "build",
+      "output": "dist"
+    },
+    "afterPack": "build/afterPack.js",
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "runAfterFinish": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    },
+    "msi": {
+      "oneClick": false,
+      "perMachine": false,
+      "runAfterFinish": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.1.8",
+    "resedit": "^2.0.3"
+  }
+}
