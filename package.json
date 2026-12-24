@@ -1,17 +1,21 @@
 {
   "name": "voz",
   "productName": "Voz",
-  "version": "1.1.1",
+  "version": "1.1.7",
   "description": "Hold a key, speak, release. Clean text pastes at your cursor.",
   "main": "main.js",
   "author": "Voz",
   "scripts": {
     "start": "electron .",
-    "test": "node --test tone.test.cjs",
+    "test": "node --test tone.test.cjs recording.test.cjs main.test.cjs",
+    "test:native": "powershell -NoProfile -ExecutionPolicy Bypass -File recording-native.test.ps1",
     "dist": "electron-builder --win nsis --x64",
     "dist:msi": "electron-builder --win msi --x64"
   },
   "build": {
+    "asarUnpack": [
+      "audio-input.ps1"
+    ],
     "appId": "app.voz.dictation",
     "productName": "Voz",
     "files": [
@@ -19,6 +23,8 @@
       "preload.js",
       "index.html",
       "tone.js",
+      "recording.js",
+      "audio-input.ps1",
       "tray.png",
       "build/icon.png",
       "package.json"
@@ -34,6 +40,7 @@
       "signAndEditExecutable": false
     },
     "nsis": {
+      "include": "build/installer.nsh",
       "oneClick": true,
       "perMachine": false,
       "runAfterFinish": true,

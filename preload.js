@@ -29,8 +29,12 @@ const desktop = {
   app: {
     dock: { setIcon: noop },
     getLoginItem: () => inv('app.getLoginItem'),
+    getVersion: () => inv('app.getVersion'),
+    getAudioInputScript: () => inv('app.getAudioInputScript'),
+    setMicrophoneMuted: (selected, muted) => inv('app.setMicrophoneMuted', selected, muted),
     setLoginItem: opts => inv('app.setLoginItem', opts)
   },
+  notification: { show: options => inv('notification.show', options) },
   Menu: { setApplicationMenu: noop },
   install: { state: async () => 'installed', open: noop, request: noop }
 };
