@@ -1,6 +1,9 @@
-const { app, BrowserWindow, Tray, Menu, ipcMain, shell, nativeImage } = require('electron');
+const { app, BrowserWindow, Tray, Menu, ipcMain, shell, nativeImage, Notification } = require('electron');
 const path = require('path'), fs = require('fs'), os = require('os'), cp = require('child_process');
-if (!app.requestSingleInstanceLock()) { app.quit(); return; }
+const QUIT_FOR_UPDATE_ARG = '--quit-for-update';
+const quitForUpdate = process.argv.includes(QUIT_FOR_UPDATE_ARG) || app.commandLine.hasSwitch('quit-for-update');
+if (!app.requestSingleInstanceLock({ quitForUpdate })) { app.quit(); return; }
+if (quitForUpdate) { app.quit(); return; }
 let win, tray, quitting = false;
 const procs = new Map(); let pid = 0;
 const HIDDEN_ARG = '--hidden';
@@ -50,7 +53,12 @@ process.on('unhandledRejection', e => writeLog('ERROR', 'main unhandled rejectio
 writeLog('INFO', `Voz ${app.getVersion()} starting (packaged=${app.isPackaged}, hidden=${startHidden}, ${process.platform} ${os.release()})`);
 
 function show() { if (!win) return; win.show(); win.focus(); }
-app.on('second-instance', show);
+app.on('second-instance', (_event, argv, _directory, data) => {
+  if (data?.quitForUpdate === true || argv.includes(QUIT_FOR_UPDATE_ARG)) {
+    writeLog('INFO', 'Installer requested graceful shutdown');
+    app.quit();
+  } else show();
+});
 
 app.whenReady().then(() => {
   win = new BrowserWindow({
@@ -90,6 +98,32 @@ ipcMain.handle('os.homedir', () => os.homedir());
 ipcMain.handle('shell.openPath', async (_, p) => { const r = await shell.openPath(norm(p)); if (r) throw new Error(r); return true; });
 ipcMain.handle('win.show', () => { show(); return true; });
 ipcMain.handle('app.getLoginItem', () => getLoginItemState());
+ipcMain.handle('app.getVersion', () => app.getVersion());
+ipcMain.handle('app.getAudioInputScript', () => fs.promises.readFile(path.join(__dirname, 'audio-input.ps1'), 'utf8'));
+ipcMain.handle('app.setMicrophoneMuted', (_, selected, muted) => {
+  if (process.platform !== 'win32' || typeof selected !== 'string' || typeof muted !== 'boolean') throw new Error('Invalid microphone mute request.');
+  return new Promise((resolve, reject) => {
+    const script = app.isPackaged
+      ? path.join(process.resourcesPath, 'app.asar.unpacked', 'audio-input.ps1')
+      : path.join(__dirname, 'audio-input.ps1');
+    cp.execFile('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script, '-Selected', selected || 'default', '-Action', muted ? 'Mute' : 'Unmute'],
+      { windowsHide: true, timeout: 15000 }, (error, stdout, stderr) => {
+        if (error) { reject(new Error((stderr || error.message).trim())); return; }
+        try {
+          const actual = JSON.parse(stdout);
+          if (actual.muted !== muted) throw new Error('Windows did not apply the microphone mute setting.');
+          resolve(actual);
+        } catch (e) { reject(e); }
+      });
+  });
+});
+ipcMain.handle('notification.show', (_, options) => {
+  if (!options || typeof options.body !== 'string' || !Notification.isSupported()) throw new Error('Desktop notifications are unavailable.');
+  const notice = new Notification({ title: 'Voz', body: options.body });
+  notice.on('click', show);
+  notice.show();
+  return true;
+});
 ipcMain.handle('app.setLoginItem', (_, opts) => {
   if (!canManageLoginItem()) throw new Error('Windows startup setting is only available in the installed Windows app.');
   if (!opts || typeof opts !== 'object' || Array.isArray(opts) || typeof opts.launchAtLogin !== 'boolean' || typeof opts.startMinimized !== 'boolean') {
